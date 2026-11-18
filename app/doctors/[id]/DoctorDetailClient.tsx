@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/_providers/AuthProvider';
 import ReportBlockModal from '@/components/ReportBlockModal';
+import { cachedFetch, invalidateCache } from '@/lib/fetch-cache';
 
 function getApiBase(): string | null {
   let base = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
@@ -202,8 +203,7 @@ export default function DoctorDetailClient({ doctorId }: { doctorId: string }) {
       try {
         // Fetch doctor
         const doctorUrl = apiBase ? `${apiBase}/search/doctors` : '/search/doctors';
-        const doctorRes = await fetch(doctorUrl, { cache: 'no-store' });
-        const doctors = await doctorRes.json().catch(() => []);
+        const doctors = await cachedFetch<any[]>(doctorUrl, { ttl: 5 * 60_000 }).catch(() => []);
         const found = Array.isArray(doctors) ? doctors.find((d: Doctor) => d.id === doctorId) : null;
 
         if (found) {
@@ -225,15 +225,13 @@ export default function DoctorDetailClient({ doctorId }: { doctorId: string }) {
 
         // Fetch available slots (generated from doctor's AvailabilityRules)
         const slotsUrl = apiBase ? `${apiBase}/slots/available/${doctorId}` : `/slots/available/${doctorId}`;
-        const slotsRes = await fetch(slotsUrl, { cache: 'no-store' });
-        const slotsData = await slotsRes.json().catch(() => []);
+        const slotsData = await cachedFetch<any>(slotsUrl, { ttl: 2 * 60_000 }).catch(() => []);
         const slotsList: Slot[] = Array.isArray(slotsData) ? slotsData : slotsData?.data || [];
         setSlots(slotsList);
 
         // Fetch appointment kinds (public endpoint)
         const kindsUrl = apiBase ? `${apiBase}/appointment-kinds/doctor/${doctorId}` : `/appointment-kinds/doctor/${doctorId}`;
-        const kindsRes = await fetch(kindsUrl, { cache: 'no-store' });
-        const kindsData = await kindsRes.json().catch(() => []);
+        const kindsData = await cachedFetch<any>(kindsUrl, { ttl: 10 * 60_000 }).catch(() => []);
         const rawKinds = Array.isArray(kindsData) ? kindsData : kindsData?.data || [];
         const kindsList: AppointmentKind[] = rawKinds.map((k: any) => ({
           id: k.id,
@@ -248,8 +246,7 @@ export default function DoctorDetailClient({ doctorId }: { doctorId: string }) {
         // Fetch doctor's facilities (public endpoint)
         try {
           const facilUrl = apiBase ? `${apiBase}/doctor-profiles/${doctorId}/facilities` : `/doctor-profiles/${doctorId}/facilities`;
-          const facilRes = await fetch(facilUrl, { cache: 'no-store' });
-          const facilData = await facilRes.json().catch(() => []);
+          const facilData = await cachedFetch<any>(facilUrl, { ttl: 5 * 60_000 }).catch(() => []);
           const facilList = Array.isArray(facilData) ? facilData : [];
           setFacilities(facilList);
           if (facilList.length === 1) setSelectedFacilityId(facilList[0].id);

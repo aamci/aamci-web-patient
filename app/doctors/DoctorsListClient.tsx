@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Search, MapPin, Loader2, Calendar, Video, SlidersHorizontal, X, User2, List, Map, GitCompare, CheckSquare } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { DoctorCard, type Doctor } from '@/components/cards';
+import { cachedFetch } from '@/lib/fetch-cache';
 
 const DoctorMapView = dynamic(() => import('@/components/DoctorMapView'), { ssr: false });
 
@@ -82,8 +83,7 @@ export default function DoctorsPage() {
         ? `${apiBase}/search/doctors${qs ? `?${qs}` : ''}`
         : `/search/doctors${qs ? `?${qs}` : ''}`;
       try {
-        const res = await fetch(url, { cache: 'no-store' });
-        const data = await res.json();
+        const data = await cachedFetch<any>(url, { ttl: 5 * 60_000 });
         setDoctors(Array.isArray(data) ? data : data?.data || []);
       } catch {
         setDoctors([]);

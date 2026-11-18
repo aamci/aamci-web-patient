@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { cachedFetch, invalidateCache } from '@/lib/fetch-cache';
 
 type Slot = {
   id: string;
@@ -39,8 +40,7 @@ export default function SlotsGridForPatient({ doctorId }: { doctorId: string }) 
         const url = apiBase
           ? `${apiBase}/slots?ownerId=${doctorId}`
           : `/slots?ownerId=${doctorId}`;
-        const r = await fetch(url, { cache: 'no-store' });
-        const data = await r.json().catch(() => []);
+        const data = await cachedFetch<any>(url, { ttl: 2 * 60_000 }).catch(() => []);
         const list: Slot[] = Array.isArray(data) ? data : data?.data || [];
 
         // on garde seulement les créneaux actifs et non pris
@@ -124,6 +124,7 @@ export default function SlotsGridForPatient({ doctorId }: { doctorId: string }) 
       }
       const d = await r.json().catch(() => null);
       setSuccess('Rendez-vous réservé ✔');
+      invalidateCache(`/slots`);
       // on enlève le créneau de la liste
       setSlots((prev) => prev.filter((s) => s.id !== selected.id));
       setSelected(null);
